@@ -1,0 +1,103 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全股期資金適配總表｜資金模擬</title>
+<style>
+:root{color-scheme:dark}body{margin:0;background:#0c1119;color:#e6edf4;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:auto;padding:20px 4%}h1{font-size:20px;margin:0 0 6px}
+.meta{color:#8fa3b8;font-size:13px;margin-bottom:14px}
+.panel{background:#141c27;border:1px solid #243244;border-radius:10px;padding:14px 16px;margin:12px 0}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+input[type=range]{width:min(520px,100%);accent-color:#4da3ff}
+input[type=number]{width:150px;background:#0c1119;color:#e6edf4;border:1px solid #2b3c52;border-radius:6px;padding:6px 8px}
+.big{font-size:26px;font-weight:700;color:#7bd88f}
+.warn{color:#f0b45a}.dim{color:#8fa3b8}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+th,td{padding:5px 8px;border-bottom:1px solid #1f2a38;text-align:right;white-space:nowrap}
+th{cursor:pointer;color:#9fc3ea;position:sticky;top:0;background:#0c1119}
+td.l,th.l{text-align:left}
+tr.bad td{color:#8fa3b8}
+.chips span{display:inline-block;background:#1b2736;border:1px solid #2b3c52;border-radius:14px;padding:2px 10px;margin:2px 6px 2px 0;font-size:13px}
+button{background:#1b2736;color:#cfe3f7;border:1px solid #2b3c52;border-radius:6px;padding:5px 10px;cursor:pointer}
+</style>
+<main>
+<h1>全股期資金適配總表 <span class="dim" style="font-size:14px">資金模擬（離線頁）</span></h1>
+<div class="meta" id="meta"></div>
+
+<div class="panel">
+ <div class="row">
+  <label>本金（期貨權益數） NT$ <input id="cap" type="number" step="10000" min="0"> </label>
+  <input id="capl" type="range" min="100000" max="2000000" step="10000">
+  <button id="reset">回預設</button>
+ </div>
+ <div class="row" style="margin-top:8px">
+  <div>單筆預算 <b id="budget"></b></div>
+  <div>適配 <span class="big" id="fitn"></span> 檔 <span class="dim" id="fitbreak"></span></div>
+  <div id="highprice"></div>
+ </div>
+</div>
+
+<div class="panel chips" id="cmp"></div>
+
+<div class="panel">
+ <div class="row">
+  <label><input type="checkbox" id="only" checked> 只看適配</label>
+  <input id="q" placeholder="搜尋代號／名稱" style="background:#0c1119;color:#e6edf4;border:1px solid #2b3c52;border-radius:6px;padding:5px 8px">
+  <span class="dim" id="count"></span>
+ </div>
+ <div style="max-height:70vh;overflow:auto;margin-top:6px">
+ <table id="tbl"><thead><tr>
+  <th class="l" data-k="id">契約</th><th class="l" data-k="code">代號</th><th class="l" data-k="name">名稱</th>
+  <th data-k="unit">股/口</th><th data-k="settle">結算價</th><th data-k="rate">保證金%</th>
+  <th data-k="margin">原始保證金</th><th data-k="loss">單口估損</th><th data-k="mr">保證金口數</th>
+  <th data-k="rr">風險口數</th><th data-k="lots">適配口數</th><th class="l" data-k="why">未過原因</th>
+ </tr></thead><tbody></tbody></table>
+ </div>
+</div>
+<div class="meta">公式：margin=ceil(結算價×股數×保證金率)；loss=ceil(停損距離×股數+費用)；mr=floor(本金×mc%÷(margin×prep))；rr=floor(min(本金×risk%, pain)÷loss)；適配口數=min(mr,rr)。參數同 parameters.json rev2（mc15、risk1、pain5000、stop2、amp4、vol1000、big/mini500、prep2、fee30、tax0.002、slip2）。</div>
+</main>
+<script>
+const DATA=/*__SSF_DATA__*/null;
+if(!DATA){document.body.innerHTML='<main style="padding:30px"><h1>ssf_view.html</h1><p>這頁要搭配 <code>node ssf_daily.mjs --html out.html</code> 產生的檔案使用（資料內嵌）。</p></main>';}
+else{
+const P=DATA.params||{}, rowsAll=DATA.rows||[];
+const el=id=>document.getElementById(id);
+const fmt=n=>n==null||!isFinite(n)?'—':Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+document.title='全股期資金適配總表 '+(DATA.day||'');
+el('meta').textContent=`資料日 ${DATA.day||''}｜近月 ${DATA.front||''}${DATA.rolled?'（已轉月）':''}｜契約 ${rowsAll.length} 檔｜排名 ${DATA.screen?.n??'—'} 家${DATA.screen?.ready?'':'（未齊）'}｜限制來源 ${JSON.stringify(DATA.screen?.limits??[])}｜cap 預設 ${fmt(DATA.cap)}`;
+let cap=Number(DATA.cap)||300000;
+let sortK='lots',sortDir=-1;
+const staticBad=r=>[r.issue,r.block,r.amp<P.amp&&'振幅不足',r.vol<P.vol&&'現貨量不足',r.qty<(r.unit===100?P.mini:P.big)&&'近月量不足'].filter(Boolean).join(' · ');
+function calc(r,c){
+  const mr=Math.floor(c*P.mc/100/(r.margin*P.prep));
+  const bud=Math.min(c*P.risk/100,P.pain);
+  const rr=Math.floor(bud/r.loss);
+  const why=[staticBad(r),!(mr>=1)&&'保證金不足',!(rr>=1)&&'超過風險預算'].filter(Boolean).join(' · ');
+  return {mr,rr,why,lots:why?0:Math.min(mr,rr),bud};
+}
+function render(){
+  const bud=Math.min(cap*P.risk/100,P.pain);
+  el('budget').textContent='NT$ '+fmt(bud);
+  let fit=0,b2000=0,b100=0,maxP=0,hi100=0,hi300=0,hi500=0;
+  const rows=rowsAll.map(r=>{const c=calc(r,cap); const ok=!c.why; if(ok){fit++; r.unit===2000?b2000++:b100++; if(r.settle>maxP)maxP=r.settle; if(r.settle>=100)hi100++; if(r.settle>=300)hi300++; if(r.settle>=500)hi500++;}
+    return {...r,...c,ok};});
+  el('fitn').textContent=fit;
+  el('fitbreak').textContent=`（標準2000股 ${b2000}／小型100股 ${b100}）`;
+  el('highprice').textContent=fit?`可做最高價 ${fmt(maxP)}｜≥100元 ${hi100} 檔、≥300元 ${hi300} 檔、≥500元 ${hi500} 檔`:'';
+  // 本金對照
+  const caps=[300000,500000,1000000,2000000];
+  el('cmp').innerHTML='<b>本金對照：</b>'+caps.map(c=>{let n=0;for(const r of rowsAll){if(!calc(r,c).why)n++;}return `<span>${fmt(c)} → ${n} 檔</span>`}).join('');
+  let list=rows.filter(r=>el('only').checked?r.ok:true);
+  const q=(el('q').value||'').trim();
+  if(q)list=list.filter(r=>r.code.includes(q)||(r.name||'').includes(q)||r.id.includes(q.toUpperCase()));
+  list.sort((a,b)=>{let x=a[sortK],y=b[sortK];if(x==null)x=-1e18;if(y==null)y=-1e18;if(typeof x==='string')return sortDir*x.localeCompare(y);return sortDir*(x-y)});
+  el('count').textContent=`顯示 ${list.length}／${rowsAll.length} 檔`;
+  el('tbl').tBodies[0].innerHTML=list.map(r=>`<tr class="${r.ok?'':'bad'}"><td class="l">${r.id}</td><td class="l">${r.code}</td><td class="l">${r.name||''}</td><td>${r.unit}</td><td>${fmt(r.settle)}</td><td>${fmt(r.rate)}</td><td>${fmt(r.margin)}</td><td>${fmt(r.loss)}</td><td>${r.mr}</td><td>${r.rr}</td><td><b>${r.lots}</b></td><td class="l">${r.why||''}</td></tr>`).join('');
+}
+function setCap(v){cap=Math.max(0,Number(v)||0);el('cap').value=cap;el('capl').value=Math.min(2000000,cap);render();}
+el('cap').addEventListener('input',e=>setCap(e.target.value));
+el('capl').addEventListener('input',e=>setCap(e.target.value));
+el('reset').onclick=()=>setCap(DATA.cap);
+el('only').onchange=render; el('q').oninput=render;
+document.querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=(k==='why'||k==='code'||k==='name'||k==='id')?1:-1}render()});
+setCap(DATA.cap);
+}
+</script>
