@@ -3,7 +3,7 @@
  "day": "20261224",
  "front": "202701",
  "rolled": false,
- "at": 1798117668699,
+ "at": 1798119697253,
  "source": "live",
  "cap": 300000,
  "budget": 3000,
@@ -32,7 +32,7 @@
   "bench": 2.06,
   "limits": [
    true,
-   true
+   false
   ],
   "capitalCounts": [
    0,
@@ -42,7 +42,7 @@
  "counts": {
   "contracts": 300,
   "issue": 16,
-  "block": 2,
+  "block": 1,
   "fit": 24
  },
  "rows": [
@@ -7941,8 +7941,8 @@
    "lots": 0,
    "costPct": 18.6704,
    "issue": null,
-   "block": "處置分盤公告 1151221~1151228",
-   "why": "處置分盤公告 1151221~1151228 · 近月量不足",
+   "block": null,
+   "why": "近月量不足",
    "events": []
   },
   {
