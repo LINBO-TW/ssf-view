@@ -17,6 +17,7 @@ const snapPath = arg('--snapshot');
 const selftest = args.includes('--selftest');
 const htmlPath = arg('--html');
 const historyPath = arg('--history');
+const histPath = arg('--hist');
 if (!(cap > 0)) { console.error('--cap 必須是正數'); process.exit(2); }
 if (dayArg && !/^20\d{6}$/.test(dayArg)) { console.error('--date 格式應為 YYYYMMDD'); process.exit(2); }
 
@@ -93,11 +94,13 @@ const rows = data.rows.map(x => {
     x.qty < (u === 100 ? P.mini : P.big) && '近月量不足',
     !(mr >= 1) && '保證金不足', !(rr >= 1) && '超過風險預算'].filter(Boolean).join(' · ');
   return { id: x.id, code: x.code, name: x.name, unit: u, otc: x.otc,
-    p: x.p, base: x.base, pct: x.pct, amp: x.amp, vol: x.vol, qty: x.qty, oi: x.oi,
-    settle: x.settle, rate: x.rate, month: x.month,
+    p: x.p, o: x.o, hi: x.hi, lo: x.lo, base: x.base, pct: x.pct, amp: x.amp, vol: x.vol,
+    qty: x.qty, oi: x.oi, settle: x.settle, rate: x.rate, month: x.month,
     margin, fees, loss, mr, rr, lots: why ? 0 : Math.min(mr, rr),
     costPct: loss ? +(100 * fees / loss).toFixed(4) : null,
-    upRank: x.upRank, downRank: x.downRank, turnRank: x.turnRank,
+    upRank: x.upRank, downRank: x.downRank, turnRank: x.turnRank, turnover: x.turnover,
+    group: x.group, shares: x.shares, sectorAvg: x.sectorAvg, sectorN: x.sectorN,
+    net: x.net, trust: x.trust,
     issue: x.issue || null, block: x.block || null, why: why || null, events: x.events || [] };
 });
 
@@ -105,8 +108,10 @@ const fit = rows.filter(r => !r.why);
 const out = { schema: 'ssf-fund-fit-table/1', day, front: data.front, rolled: data.rolled, at: data.at,
   source: snapPath ? 'snapshot' : (dayArg ? 'dated' : 'live'),
   cap: P.cap, budget, params: P,
+  urls: data.urls || null,
   screen: { counts: data.screen.counts, n: data.screen.n, ready: data.screen.ready,
-    bench: data.screen.bench, limits: data.screen.limits, capitalCounts: data.screen.capitalCounts },
+    bench: data.screen.bench, limits: data.screen.limits, capitalCounts: data.screen.capitalCounts,
+    urls: data.screen.urls || null },
   counts: { contracts: rows.length, issue: rows.filter(r => r.issue && !r.block).length,
     block: rows.filter(r => r.block).length, fit: fit.length },
   rows };
@@ -132,6 +137,24 @@ if (selftest) {
   if (bad.length) { console.error('selftest FAIL', bad.length); process.exit(1); }
   console.log('selftest PASS');
 }
+if (histPath) {
+  // 寫入/更新每日快照檔（供頁面「新增／退出」與 22 日 K、均量、波動使用）
+  const fs = await import('node:fs');
+  let cur = null;
+  try { cur = JSON.parse(fs.readFileSync(histPath, 'utf8')); } catch {}
+  let days = Array.isArray(cur) ? cur : (cur && Array.isArray(cur.days) ? cur.days : []);
+  let sectors = (cur && cur.sectors) || {};
+  if (!Object.keys(sectors).length) { try { sectors = JSON.parse(fs.readFileSync(new URL('./sectors.json', import.meta.url), 'utf8')); } catch {} }
+  const keep = ['id','code','name','otc','unit','p','o','hi','lo','base','qty','issue','block','amp','vol','settle','rate','oi','month','pct','turnover','upRank','downRank','turnRank','group','shares','sectorAvg','sectorN','net','trust'];
+  const crows = rows.map(r => Object.fromEntries(keep.map(k => [k, r[k] ?? null])));
+  days = days.filter(d => d.day !== day);
+  days.push({ day, front: data.front, rolled: data.rolled, at: data.at, screen: out.screen, rows: crows });
+  days.sort((a, b) => String(b.day).localeCompare(String(a.day)));
+  days = days.slice(0, 22);
+  fs.writeFileSync(histPath, JSON.stringify({ sectors, days }));
+  console.error('hist:', histPath, days.length, 'days');
+}
+
 if (htmlPath) {
   const fs = await import('node:fs');
   const tpl = fs.readFileSync(new URL('./ssf_view.html', import.meta.url), 'utf8');

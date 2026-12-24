@@ -1,103 +1,242 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>全股期資金適配總表｜資金模擬</title>
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>全股期資金適配總表</title>
 <style>
-:root{color-scheme:dark}body{margin:0;background:#0c1119;color:#e6edf4;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1200px;margin:auto;padding:20px 4%}h1{font-size:20px;margin:0 0 6px}
-.meta{color:#8fa3b8;font-size:13px;margin-bottom:14px}
-.panel{background:#141c27;border:1px solid #243244;border-radius:10px;padding:14px 16px;margin:12px 0}
-.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
-input[type=range]{width:min(520px,100%);accent-color:#4da3ff}
-input[type=number]{width:150px;background:#0c1119;color:#e6edf4;border:1px solid #2b3c52;border-radius:6px;padding:6px 8px}
-.big{font-size:26px;font-weight:700;color:#7bd88f}
-.warn{color:#f0b45a}.dim{color:#8fa3b8}
-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
-th,td{padding:5px 8px;border-bottom:1px solid #1f2a38;text-align:right;white-space:nowrap}
-th{cursor:pointer;color:#9fc3ea;position:sticky;top:0;background:#0c1119}
-td.l,th.l{text-align:left}
-tr.bad td{color:#8fa3b8}
-.chips span{display:inline-block;background:#1b2736;border:1px solid #2b3c52;border-radius:14px;padding:2px 10px;margin:2px 6px 2px 0;font-size:13px}
-button{background:#1b2736;color:#cfe3f7;border:1px solid #2b3c52;border-radius:6px;padding:5px 10px;cursor:pointer}
-</style>
-<main>
-<h1>全股期資金適配總表 <span class="dim" style="font-size:14px">資金模擬（離線頁）</span></h1>
-<div class="meta" id="meta"></div>
-
-<div class="panel">
- <div class="row">
-  <label>本金（期貨權益數） NT$ <input id="cap" type="number" step="10000" min="0"> </label>
-  <input id="capl" type="range" min="100000" max="2000000" step="10000">
-  <button id="reset">回預設</button>
- </div>
- <div class="row" style="margin-top:8px">
-  <div>單筆預算 <b id="budget"></b></div>
-  <div>適配 <span class="big" id="fitn"></span> 檔 <span class="dim" id="fitbreak"></span></div>
-  <div id="highprice"></div>
- </div>
-</div>
-
-<div class="panel chips" id="cmp"></div>
-
-<div class="panel">
- <div class="row">
-  <label><input type="checkbox" id="only" checked> 只看適配</label>
-  <input id="q" placeholder="搜尋代號／名稱" style="background:#0c1119;color:#e6edf4;border:1px solid #2b3c52;border-radius:6px;padding:5px 8px">
-  <span class="dim" id="count"></span>
- </div>
- <div style="max-height:70vh;overflow:auto;margin-top:6px">
- <table id="tbl"><thead><tr>
-  <th class="l" data-k="id">契約</th><th class="l" data-k="code">代號</th><th class="l" data-k="name">名稱</th>
-  <th data-k="unit">股/口</th><th data-k="settle">結算價</th><th data-k="rate">保證金%</th>
-  <th data-k="margin">原始保證金</th><th data-k="loss">單口估損</th><th data-k="mr">保證金口數</th>
-  <th data-k="rr">風險口數</th><th data-k="lots">適配口數</th><th class="l" data-k="why">未過原因</th>
- </tr></thead><tbody></tbody></table>
- </div>
-</div>
-<div class="meta">公式：margin=ceil(結算價×股數×保證金率)；loss=ceil(停損距離×股數+費用)；mr=floor(本金×mc%÷(margin×prep))；rr=floor(min(本金×risk%, pain)÷loss)；適配口數=min(mr,rr)。參數同 parameters.json rev2（mc15、risk1、pain5000、stop2、amp4、vol1000、big/mini500、prep2、fee30、tax0.002、slip2）。</div>
-</main>
+*{box-sizing:border-box}body{margin:0;background:#0c1119;color:#e6edf4;font:15px/1.65 system-ui,"Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1360px;margin:auto;padding:28px 4%}header,nav,.flex{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header,nav{justify-content:space-between}h1{font-size:clamp(22px,3vw,30px);letter-spacing:.03em;margin:0}small,.dim,summary,th,label{color:#a0b1c6;font-size:13px}small{display:block}strong,a,.ok,.sel{color:#5ae2bc}b{font-weight:600}button,input,select{font:inherit;color:inherit;background:#192330;border:1px solid #304055;border-radius:8px;padding:7px 12px;max-width:100%}button,summary,th,tr[data-id]{cursor:pointer}button:hover,.sel{background:#213a3b;border-color:#409b89}.primary{background:#65deba;color:#09231e;font-weight:700}.primary:hover{background:#a4f5dc}.warn{color:#ffc17a}#status{margin:16px 0 6px}.stats{display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0;background:linear-gradient(110deg,#133531,#161f2d 43%);padding:19px 0;border-radius:14px;border:1px solid #2a4149}.stats div{padding-left:12%;border-right:1px solid #334251}.stats div:last-child{border:0}.stats b{font-size:28px;display:block;line-height:1.25}.stats div:first-child b{color:#65deba}nav{margin:18px 0 12px}#query{width:165px}.panel,dialog{background:#131c28;border:1px solid #29384a;border-radius:13px;overflow:auto}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}th,td{padding:12px 13px;border-bottom:1px solid #253143}th{background:#1a2533}td:first-child,th:first-child,td:nth-child(2){text-align:left}tr[data-id]:hover,.detail{background:#182735}.star{color:#ffcb70;background:none;border:0;font-size:20px;padding:2px 8px 2px 0}.detail td{white-space:normal;padding:20px}.detail p{margin:7px 0}dialog{color:inherit;width:min(740px,94%);max-height:90dvh;padding:22px}dialog::backdrop{background:#020811bd}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:14px;margin:16px 0}label input:not([type=checkbox]),select{display:block;width:100%;color:white;font-size:16px;margin-top:4px}summary{padding:6px 0}footer{padding:16px 0}h2{font-size:20px;margin:0}#sources a{display:inline-block;margin-right:16px}#note{font-size:13px}#tabs button{font-size:14px}#notice{position:sticky;top:0;background:#402919;z-index:1}.empty{text-align:center;padding:40px 12px}#mobile{display:none}
+@media(max-width:850px){main{padding:16px 12px}.stats{padding:14px 0}.stats div{padding-left:8%}.stats small{font-size:12px}.stats b{font-size:22px}button{padding:6px 9px}thead{display:none}table,tbody{display:block}tr[data-id]{display:grid;grid-template-columns:repeat(3,1fr);padding:10px;gap:7px;border-bottom:1px solid #394457}td,td:first-child,td:nth-child(2){border:0;display:block;padding:0;text-align:left;white-space:normal;overflow-wrap:anywhere}td:before{content:attr(data-label);display:block;color:#9aafc3;font-size:11px}td:first-child{grid-column:span 2;font-size:17px}td:nth-child(2){text-align:right}td:last-child{grid-column:span 2}.detail{display:block}.detail td{padding:12px}#mobile{display:block;width:auto;font-size:13px}#tabs{gap:4px}.grid{grid-template-columns:1fr 1fr}dialog{padding:14px}}
+#status{border:1px solid #304055;border-radius:12px;padding:14px 18px;background:#121c27}#status b{font-size:20px}#status .flex{justify-content:space-between}#status small{font-size:14px}#status p{margin:5px 0 0}button:disabled{opacity:.65;cursor:progress}.band td{background:#1a2b37;padding:8px 14px;text-align:left;font-weight:600}.band{display:table-row}@media(max-width:850px){.band{display:block}.band td{display:block}}[hidden]{display:none!important}</style>
+<main><header><div><small class="ok">臺灣市場　／　盤後風險篩選</small><h1>全股期資金適配總表</h1></div><div class="flex"><button id="reload">重新載入</button><button id="share">複製分享連結</button><button id="exp">匯出設定</button><button id="imp">匯入設定</button><input type="file" id="impf" accept=".json" hidden><button id="export">匯出 CSV</button><button id="settings" class="primary">參數設定</button></div></header>
+<div id="notice"></div><div id="status" aria-live="polite"></div><details><summary>核對紀錄與官方來源</summary><div id="sources" class="dim"></div></details>
+<div class="stats" id="stats"></div><div id="modes"><div class="flex" style="margin:12px 0"><button id="teacher">老師選股</button><button id="cost">數學成本</button></div></div><div id="note"></div><details id="rules"><summary>精選依據與資料來源</summary><div id="method" class="dim"></div></details>
+<nav><div id="tabs" class="flex"></div><div class="flex"><select id="histday" aria-label="資料日"></select><select id="mobile" aria-label="排序"></select><input id="query" placeholder="代號、名稱或契約" aria-label="搜尋"></div></nav>
+<div class="panel"><table><thead id="heads"></thead><tbody id="rows"></tbody></table><div class="empty" id="empty"></div></div>
+<footer class="dim">點選契約查看計算、大小型比較及留倉試算。各列按單獨持倉估算，口數不可加總。<br>盤後振幅不代表次日獲利空間。停損可能因跳空、滑價或無法平倉而超出預算。<span id="sync"></span></footer></main>
+<dialog id="dlg"><header><h2 id="title"></h2><button onclick="this.closest('dialog').close()">關閉</button></header><div id="inside"></div></dialog>
 <script>
-const DATA=/*__SSF_DATA__*/null;
-if(!DATA){document.body.innerHTML='<main style="padding:30px"><h1>ssf_view.html</h1><p>這頁要搭配 <code>node ssf_daily.mjs --html out.html</code> 產生的檔案使用（資料內嵌）。</p></main>';}
-else{
-const P=DATA.params||{}, rowsAll=DATA.rows||[];
-const el=id=>document.getElementById(id);
-const fmt=n=>n==null||!isFinite(n)?'—':Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
-document.title='全股期資金適配總表 '+(DATA.day||'');
-el('meta').textContent=`資料日 ${DATA.day||''}｜近月 ${DATA.front||''}${DATA.rolled?'（已轉月）':''}｜契約 ${rowsAll.length} 檔｜排名 ${DATA.screen?.n??'—'} 家${DATA.screen?.ready?'':'（未齊）'}｜限制來源 ${JSON.stringify(DATA.screen?.limits??[])}｜cap 預設 ${fmt(DATA.cap)}`;
-let cap=Number(DATA.cap)||300000;
-let sortK='lots',sortDir=-1;
-const staticBad=r=>[r.issue,r.block,r.amp<P.amp&&'振幅不足',r.vol<P.vol&&'現貨量不足',r.qty<(r.unit===100?P.mini:P.big)&&'近月量不足'].filter(Boolean).join(' · ');
-function calc(r,c){
-  const mr=Math.floor(c*P.mc/100/(r.margin*P.prep));
-  const bud=Math.min(c*P.risk/100,P.pain);
-  const rr=Math.floor(bud/r.loss);
-  const why=[staticBad(r),!(mr>=1)&&'保證金不足',!(rr>=1)&&'超過風險預算'].filter(Boolean).join(' · ');
-  return {mr,rr,why,lots:why?0:Math.min(mr,rr),bud};
+const seed=/*__SSF_DATA__*/null
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),fmt=(n,k=2)=>Number.isFinite(n)?n.toLocaleString('zh-TW',{maximumFractionDigits:k}):'—',date=s=>s.replace(/(....)(..)(..)/,'$1/$2/$3'),today=()=>new Date(Date.now()+28800000).toISOString().slice(0,10).replaceAll('-','')
+const defs=[
+['cap','可操作資金 · 元',300000,1,1e10,'可分配到本策略的總資金'],['mc','保證金上限 · %',15,.01,100,'含準備倍數的資金上限'],['risk','單筆風險 · %',1,.01,100,'資金 × 比例，與痛感門檻取小'],['pain','最大虧損 B · 元',5000,1,1e10,'損失達門檻即出場，不等技術停損'],['stop','價格停損 A · %',2,.01,100,'相對現貨進場價的反向幅度'],['amp','今日最低振幅 · %',4,0,1000,'（高－低）÷ 參考價，0 停用'],['vol','現貨最低量 · 張',1000,0,1e10,'成交股數 ÷ 1,000，0 停用'],['big','標準近月最低量 · 口',500,0,1e9,'一般時段單一月份，0 關閉門檻'],['mini','小型近月最低量 · 口',500,0,1e9,'獨立計算，不與標準型加總'],
+['prep','保證金準備 · 倍',2,1,100,'一口保證金 × 準備倍數'],['fee','單邊手續費 · 元／口',30,0,1e5,'假設值，請依期貨商調整'],['tax','單邊期交稅 · %',.002,0,1,'依進出場名目金額各估一次'],['slip','來回滑價 · 跳',2,0,100,'依期貨價格級距換算'],['day','每日損失上限 · 元',0,0,1e10,'0 停用，與單筆預算取小'],['used','今日已虧 · 元',0,0,1e10,'手動填入，台灣換日重置'],['oi','最低未平倉 · 口',0,0,1e9,'0 停用'],['avg','20 日均量下限 · 口',0,0,1e9,'近月日盤，0 停用，未滿 20 筆不通過'],['time','在場時間 · %',30,0,100,'累計持倉分鐘 ÷ 270，僅供參考'],['target','目標組合年化波動 · %',20,0,1000,'損益報酬標準差，非高低振幅或停損'],['hold','留倉獲利門檻 · %',5,0,1000,'依現貨價格方向，8% 僅供參考']]
+defs.push(['sector','同產業超過幾檔提醒',2,1,10,'僅提示，不排除'],['corr','高相關提醒 · %',80,1,100,'20 筆報酬相關係數絕對值，只提示'])
+const defaults=Object.fromEntries(defs.map(x=>[x[0],x[2]]))
+function restore(saved){const p={...defaults,...saved};if('body' in p&&p.vol===0)p.vol=1000;delete p.body;return p}
+let P={...defaults},stars=[],hist=[seed],tab=6,key='rank',dir=1,expanded='',shown=[],rev=0,dirty=false,busy=false,msg='',online=location.protocol==='https:'||location.protocol==='http:',connected=false
+const tick=p=>p<10?.01:p<50?.05:p<100?.1:p<500?.5:p<1000?1:5
+const budget=()=>Math.min(P.cap*P.risk/100,P.pain,P.day?Math.max(0,P.day-(P.when===today()?P.used:0)):Infinity)
+function calc(x,price=x.settle,dist=x.p*P.stop/100){
+ const u=x.unit,margin=Math.ceil(price*u*x.rate/100),fees=2*P.fee+P.slip*tick(price)*u+Math.ceil(price*u*P.tax/100)+Math.ceil((price+dist)*u*P.tax/100),loss=Math.ceil(dist*u+fees-1e-8)
+ const mr=Math.floor(P.cap*P.mc/100/(margin*P.prep)),rr=Math.floor(budget()/loss)
+ return {margin,fees,loss,mr,rr,lots:Math.min(mr,rr)}
 }
+function evaluate(x,i){
+ const c=calc(x),track=hist.slice(i,i+21).map(d=>d.rows.find(y=>y.id===x.id&&y.code===x.code))
+ const avg=track.length>=20&&track.slice(0,20).every(t=>t&&!t.issue)?track.slice(0,20).reduce((v,t)=>v+t.qty,0)/20:null
+ let hv=null
+ if(track.length===21&&track.every(t=>t&&!t.issue)){let z=track.slice(0,20).map((t,k)=>Math.log(t.p/track[k+1].p)),mean=z.reduce((a,b)=>a+b)/20;hv=Math.sqrt(z.reduce((s,v)=>s+(v-mean)**2,0)/19*252)*100}
+ let why=[x.issue,x.block,x.amp<P.amp&&'振幅不足',x.vol<P.vol&&'現貨量不足',x.qty<(x.unit===100?P.mini:P.big)&&'近月量不足',P.oi&&!(x.oi>=P.oi)&&'未平倉不足',P.avg&&!(avg>=P.avg)&&'均量不足或待累積',!(c.mr>=1)&&'保證金不足',!(c.rr>=1)&&'超過風險預算'].filter(Boolean).join(' · ')
+ return {...x,...c,avg,hv,why,lots:why?0:c.lots,total:why?null:c.lots*c.loss,prev:track[1]?.rate}
+}
+
+let marketHistory={sectors:{},returns:{},bars:{}}
+function pearson(a,b){
+ const n=a.length,mean=t=>t.reduce((s,v)=>s+v,0)/n,x=mean(a),y=mean(b)
+ let ab=0,aa=0,bb=0
+ for(let i=0;i<n;i++){let u=a[i]-x,v=b[i]-y;ab+=u*v;aa+=u*u;bb+=v*v}
+ return aa&&bb?ab/Math.sqrt(aa*bb):NaN
+}
+let mode='teacher'
+function pivots(bars){
+ const high=[],low=[]
+ for(let i=2;i<bars.length-2;i++){
+ const window=bars.slice(i-2,i+3)
+ if(window.some(a=>!a))continue
+ const [h,l]=bars[i],other=window.filter((v,k)=>k!==2)
+ if(other.every(a=>h>a[0]))high.push(h)
+ if(other.every(a=>l<a[1]))low.push(l)
+ }
+ const rising=low.at(-1)>low.at(-2),falling=high.at(-1)<high.at(-2)
+ const trend=rising&&falling?'收斂':rising?'底高':falling?'頭低':high.length>=2&&low.length>=2?'待確認':'點位不足'
+ return {trend,high:high.slice(-2),low:low.slice(-2)}
+}
+function shortlist(ok){
+ const day=hist[0].day,daily={...marketHistory.returns},bars={...marketHistory.bars}
+ for(const h of hist){
+ const z={...daily[h.day]},b={...bars[h.day]}
+ for(const x of h.rows)if(x.p>0&&x.base>0){
+ z[x.code]=x.p/x.base-1
+ if(x.hi>=x.lo&&x.lo>0)b[x.code]=[x.hi,x.lo,+(x.p>x.o)]
+ }
+ daily[h.day]=z;bars[h.day]=b
+ }
+ const dates=Object.keys(daily).filter(d=>d<=day).sort().reverse().slice(0,22)
+ const pool=[],chosen=[],seen=new Set(),meta=hist[0].screen
+ for(const x of ok){
+ x.industry=marketHistory.sectors[x.code]||'分類待核'
+ x.costPct=100*x.fees/x.loss
+ x.series=dates.slice(0,20).map(d=>daily[d][x.code])
+ const k=dates.map(d=>bars[d]?.[x.code])
+ Object.assign(x,pivots([...k].reverse()))
+ x.red=k.slice(0,3).length===3&&k.slice(0,3).every(v=>v?.[2]===1)
+ x.pct??=+((x.p/x.base-1)*100).toFixed(7)
+ x.side=Math.sign(x.pct)
+ x.bias=x.side>0?'多方':x.side<0?'空方':'平盤'
+ x.relative=Number.isFinite(meta?.bench)?x.pct-meta.bench:null
+ x.overlap=Math.max(x.side>0?x.upRank:x.downRank,x.turnRank)*100/meta?.n
+ x.match=(x.trend==='底高'?1:x.trend==='頭低'?-1:0)*x.side
+ x.lead=Number.isFinite(x.relative)&&x.side*x.relative>0?1:0
+ x.flow=x.side>0?+(x.net>0)+(day.slice(4,6)==='12'&&x.trust>0?1:0):0
+ if(!x.side)x.reason='平盤未分方向'
+ else if(mode==='teacher'&&(!meta?.ready||!Number.isFinite(x.overlap)))x.reason='週轉率或市場排名待核'
+ else pool.push(x)
+ }
+ const cost=(a,b)=>a.costPct-b.costPct||a.lots/a.qty-b.lots/b.qty||a.id.localeCompare(b.id)
+ const tier=x=>Math.ceil(x.overlap/5)
+ pool.sort(mode==='cost'?cost:(a,b)=>tier(a)-tier(b)||b.match-a.match||b.lead-a.lead||b.flow-a.flow||a.overlap-b.overlap||cost(a,b))
+ for(const x of pool){
+ const count=chosen.filter(y=>y.side===x.side).length
+ if(seen.has(x.code))x.reason='已選同股較低成本契約'
+ else if(count>=5)x.reason=x.bias+'已滿 5 檔'
+ else{chosen.push(x);seen.add(x.code);x.rank=count+1;x.reason=x.bias+'第 '+x.rank+' 檔'}
+ }
+ for(const x of chosen){
+ const peers=chosen.filter(y=>y!==x),same=1+peers.filter(y=>y.group&&y.group===x.group).length
+ const related=peers.map(y=>[y,pearson(x.series,y.series)]).filter(([y,r])=>Math.abs(r)>=P.corr/100)
+ x.alerts=[x.match<0&&'結構反向',same>P.sector&&'同業 '+same+' 檔',related.length&&'高相關 '+related.length+' 檔',x.red&&'連 3 紅'].filter(Boolean).join(' · ')
+ x.related=related.map(([y,r])=>y.name+' '+fmt(r,2)).join('、')
+ if(x.series.length<20||!Number.isFinite(pearson(x.series,x.series)))x.related='相關性資料不足'
+ }
+ return chosen
+}
+let keys=['code','unit','p','amp','vol','qty','margin','lots','total'],labels=['標的','契約','現貨收盤','振幅 %','現貨量 · 張','近月量 · 口','每口保證金','可做口數','停損估損 · 元']
+const type=x=>x.unit===100?'小型':x.unit===2000?'標準':'待核',star=x=>stars.includes(x.code),cols=x=>[x.code+' '+x.name,type(x)+' '+x.id+' '+(x.month||''),...keys.slice(2).map(k=>x[k])]
+function detail(x,all){
+ if(x.issue==='本期無商品')return '<tr class="detail"><td colspan="9">本期沒有對應契約，未引用舊行情。</td></tr>'
+ let lo=0,hi=1e7
+ for(let i=0;i<38;i++){let p=(lo+hi)/2;if(calc(x,p,p*P.stop/100).lots>=1)lo=p;else hi=p}
+ const peer=all.find(y=>y.code===x.code&&y.id!==x.id)
+ return `<tr class="detail"><td colspan="9"><b class="${x.why?'warn':'ok'}">${esc(x.why||'符合篩選條件')}</b>　${x.otc?'上櫃':'上市'} · ${esc(x.id)} ${esc(x.month)}　${fmt(x.unit)} 股／口
+ ${x.reason?`<p><strong>${esc(x.reason)}</strong>　成本占估損 ${fmt(x.costPct)}%（${fmt(x.fees)} ÷ ${fmt(x.loss)}）</p>`:''}
+ <p>${esc(x.industry)}　族群平均 ${fmt(x.sectorAvg)}%（${fmt(x.sectorN)} 檔）　相對加權指數 ${fmt(x.relative)} 個百分點</p>
+ <p>自算週轉率 ${fmt(x.turnover,3)}% ＝ 成交 ${fmt(Math.round(x.vol*1000))} 股 ÷ 已發行 ${fmt(x.shares)} 股 × 100%。<br>漲幅第 ${fmt(x.upRank)}、跌幅第 ${fmt(x.downRank)}、週轉率第 ${fmt(x.turnRank)}，重疊排名前 ${fmt(x.overlap)}%。</p>
+ <p>三大法人淨買賣 ${fmt(x.net)} 股　投信 ${fmt(x.trust)} 股（— 代表缺資料）。<br>日 K ${esc(x.trend)}　波段低點 ${x.low?.join(' → ')||'—'}　高點 ${x.high?.join(' → ')||'—'}　${x.red?'連 3 紅，留意追價':''}</p>
+ <p class="warn">${esc(x.alerts)} ${esc(x.related)}</p>
+ <p>現貨量 ${fmt(x.vol,3)} 張　每口保證金 ${fmt(x.margin)} 元</p>
+ <p>現貨開 ${fmt(x.o)}　高 ${fmt(x.hi)}　低 ${fmt(x.lo)}　參考價 ${fmt(x.base)}　｜　近月結算 ${fmt(x.settle)}　未平倉 ${fmt(x.oi)} 口</p>
+ <p>原始保證金率 ${fmt(x.rate)}%　資金上限 ${fmt(x.mr)} 口　風險上限 ${fmt(x.rr)} 口　每口估損 ${fmt(x.loss)} 元（含成本 ${fmt(x.fees)} 元）</p>
+ <p class="dim">P_max 約 ${fmt(Math.floor(lo*100)/100)} 元，假設期現同價、只做一口，以保證金與風險較嚴者反推。實際口數依結算價和現貨停損距離計算。<br>20 筆近月均量 ${fmt(x.avg)} 口　20 期現貨年化波動 ${fmt(x.hv)}%（依存檔日對數報酬樣本標準差 × √252，資料不足顯示 —）</p>
+ ${peer?`<p>同股${type(peer)} ${esc(peer.id)}　保證金 ${fmt(peer.margin)} 元／口　${fmt(peer.qty)} 口成交　${esc(peer.why||'可做 '+peer.lots+' 口')}</p>`:''}
+ <p class="warn">${esc((x.events||[]).join('、'))} ${x.prev&&x.prev!==x.rate?'保證金率由 '+x.prev+'% 調整為 '+x.rate+'%':''}</p>
+ ${x.issue?'':`<button class="primary" data-plan="${x.id}">進場與留倉試算</button>`}</td></tr>`
+}
+function targetDay(now=Date.now()){
+ const x=new Date(now+28800000)
+ if(x.getUTCHours()<14)x.setUTCDate(x.getUTCDate()-1)
+ while([0,6].includes(x.getUTCDay()))x.setUTCDate(x.getUTCDate()-1)
+ return x.toISOString().slice(0,10).replaceAll('-','')
+}
+
+let queried=0,queryType='',result=null,target=''
+const stampTW=t=>new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
 function render(){
-  const bud=Math.min(cap*P.risk/100,P.pain);
-  el('budget').textContent='NT$ '+fmt(bud);
-  let fit=0,b2000=0,b100=0,maxP=0,hi100=0,hi300=0,hi500=0;
-  const rows=rowsAll.map(r=>{const c=calc(r,cap); const ok=!c.why; if(ok){fit++; r.unit===2000?b2000++:b100++; if(r.settle>maxP)maxP=r.settle; if(r.settle>=100)hi100++; if(r.settle>=300)hi300++; if(r.settle>=500)hi500++;}
-    return {...r,...c,ok};});
-  el('fitn').textContent=fit;
-  el('fitbreak').textContent=`（標準2000股 ${b2000}／小型100股 ${b100}）`;
-  el('highprice').textContent=fit?`可做最高價 ${fmt(maxP)}｜≥100元 ${hi100} 檔、≥300元 ${hi300} 檔、≥500元 ${hi500} 檔`:'';
-  // 本金對照
-  const caps=[300000,500000,1000000,2000000];
-  el('cmp').innerHTML='<b>本金對照：</b>'+caps.map(c=>{let n=0;for(const r of rowsAll){if(!calc(r,c).why)n++;}return `<span>${fmt(c)} → ${n} 檔</span>`}).join('');
-  let list=rows.filter(r=>el('only').checked?r.ok:true);
-  const q=(el('q').value||'').trim();
-  if(q)list=list.filter(r=>r.code.includes(q)||(r.name||'').includes(q)||r.id.includes(q.toUpperCase()));
-  list.sort((a,b)=>{let x=a[sortK],y=b[sortK];if(x==null)x=-1e18;if(y==null)y=-1e18;if(typeof x==='string')return sortDir*x.localeCompare(y);return sortDir*(x-y)});
-  el('count').textContent=`顯示 ${list.length}／${rowsAll.length} 檔`;
-  el('tbl').tBodies[0].innerHTML=list.map(r=>`<tr class="${r.ok?'':'bad'}"><td class="l">${r.id}</td><td class="l">${r.code}</td><td class="l">${r.name||''}</td><td>${r.unit}</td><td>${fmt(r.settle)}</td><td>${fmt(r.rate)}</td><td>${fmt(r.margin)}</td><td>${fmt(r.loss)}</td><td>${r.mr}</td><td>${r.rr}</td><td><b>${r.lots}</b></td><td class="l">${r.why||''}</td></tr>`).join('');
+ const d=hist[0],prior=hist[1],old=prior?.rows.map(x=>evaluate(x,1)).filter(x=>!x.why)||[],all=d.rows.map(x=>evaluate(x,0)),ok=all.filter(x=>!x.why),added=prior?ok.filter(x=>!old.some(y=>y.id===x.id)):[],gone=old.filter(x=>!ok.some(y=>x.id===y.id)).map(x=>all.find(y=>y.id===x.id)||{...x,lots:0,total:null,margin:null,p:null,vol:null,amp:null,qty:null,issue:'本期無商品',why:'本期無商品，前期退出'})
+ const expected=target||targetDay(),stamp=stampTW(d.checkedAt||d.at),behind=d.day<expected
+ const before=new Date(Date.now()+28800000).getUTCHours()<14
+ const summary=busy?'正在查詢，完成前仍顯示原資料。':!online?'離線存檔，未查詢官方行情。':msg?'本次未完成核對。'+msg+'。仍顯示 '+date(d.day)+'，無法判定兩日行情相同。':behind?'尚無 '+date(expected)+' 完整資料，請勿當作最新行情。':result?.same?'已重新核對，同一交易日資料無變動。':result?'本次核對成功，已更新下方行情。':'顯示最近已核對的盤後存檔。'
+ const hint=before&&d.day<today()?'今日尚未到盤後更新時間。':behind?'休市或來源未齊時，沿用先前交易日。':''
+ $('status').innerHTML=`<div class="flex"><b class="${behind||msg?'warn':'ok'}">表內股價與成交量　${date(d.day)} 收盤</b><small>${queried?queryType+'　'+stampTW(queried)+'（台北）':'行情存檔'}</small></div><p class="${behind||msg?'warn':''}">${esc(summary)} ${hint}</p>`
+ $('sources').innerHTML=`${d.rolled?'當月到期結算價歸零，採下一近月 '+d.front+' 的日盤量與結算價。<br>':''}資料最後寫入 ${stampTW(d.at)} · 核對時間 ${stamp}（台北）${d.cachedOTC?'（上櫃採同日官方存檔）':''} · ${d.rows.length} 個普通股契約，${all.filter(x=>x.issue).length} 個待核或排除。<br>依期交所日盤與原始保證金資料日，核對上市及上櫃日期、代號和一般契約股數。只採一般近月，排除調整型及 ETF。參考價由官方收盤減漲跌推算。公告與規格為抓取時版本，交易前請確認次日生效公告及券商加收。<br>${(d.urls||[]).map((u,i)=>`<a target="_blank" rel="noopener" href="${esc(u)}">${['期貨行情','保證金','商品','規格','調整公告','上市','上櫃'][i]} ↗</a>`).join('')}<br>${prior?'比較 '+date(prior.day)+'，前後採同一組參數，缺日不補值。':'待取得前次存檔後顯示增減。'}`
+ const pick=shortlist(ok),focus=tab===6,teacher=mode==='teacher',meta=d.screen
+ const names=['上市股數','上櫃股數','上市法人','上櫃法人','上市處置','上櫃分盤','上櫃處置','加權指數']
+ if(meta)$('sources').innerHTML+=`<br>排名樣本為有同日成交、參考價與有效發行股數的四碼公司股票，上市 ${meta.counts[0]}、上櫃 ${meta.counts[1]}。自算週轉率使用表內股數，上櫃排行的成交口徑可能不同。<br>${(meta.urls||[]).map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${names[i]} ↗</a>`).join('')}`
+ $('modes').hidden=!focus
+ $('teacher').className=teacher?'sel':''
+ $('cost').className=teacher?'':'sel'
+ const groups=[ok,added,gone,all.filter(star),all.filter(x=>x.why),all,pick]
+ keys=focus?['code','unit','p','pct',teacher?'turnover':'costPct','trend','qty','lots','total']:['code','unit','p','amp','vol','qty','margin','lots','total']
+ labels=focus?['標的','契約','現貨收盤','漲跌幅',teacher?'週轉率':'成本占比','日 K 結構','近月量 · 口','可做口數','停損估損 · 元']:['標的','契約','現貨收盤','振幅 %','現貨量 · 張','近月量 · 口','每口保證金','可做口數','停損估損 · 元']
+ $('mobile').innerHTML=(focus?'<option value="-1">精選順序</option>':'')+labels.map((l,i)=>`<option value="${i}" ${keys[i]===key?'selected':''}>依${l}</option>`).join('')
+ $('rules').hidden=!focus
+ $('method').innerHTML=`<b>${mode==='teacher'?'老師選股 · 量化參考':'數學成本模式'}</b>　兩種模式都先通過風控、現貨量與期貨量，再依當日漲跌分多空。平盤不分組，同股只留一種契約，每邊最多 5 檔。<br>
+ 老師模式以漲幅（空方用跌幅）與自算週轉率排名較差者為準，每 5 個百分點一組，越前越優先。同組先看日 K 方向相符、跑贏／跑輸加權指數、多方法人買超（12 月再看投信買超），再看精確重疊排名與成本。缺籌碼不加優先。成本模式按來回成本占停損估損由低至高，同值看預計口數占日盤量。<br>
+ 這些是程式採用的排序假設。日 K 取最近最多 22 筆原始高低價，前後各 2 根確認轉折，最近兩底墊高標底高，兩頭降低標頭低，兩者同時出現標收斂。未還原除權息，請人工確認趨勢與套牢區。連 3 紅指連三根收高於開。<br>
+ 族群以產業別近似，顯示當日等權平均漲跌。當日漲跌僅供分組，日 K 待人工確認。處置依已取得的公告排除，交易前仍請確認最新限制。同業超過 ${P.sector} 檔或近 20 筆現貨報酬相關係數絕對值達 ${fmt(P.corr/100)} 只提示。個股明細列出原因，盤中仍需自行確認台指期 5 分 K、五逆與拉回位置。`
+ $('stats').innerHTML=['合格契約','新增合格','退出合格','自選合格'].map((s,i)=>`<div><small>${s}</small><b>${(i===1||i===2)&&!prior?'—':[ok,added,gone,ok.filter(star)][i].length}</b></div>`).join('')
+ $('note').innerHTML=`單筆上限 <strong>NT$ ${fmt(budget())}</strong>　停損 ${P.stop}%　振幅 ≥ ${P.amp}%　標準／小型 ≥ ${fmt(P.big)}／${fmt(P.mini)} 口`
+ if(focus)$('note').innerHTML+=`<br><strong>多方 ${pick.filter(x=>x.side>0).length} 檔　空方 ${pick.filter(x=>x.side<0).length} 檔</strong>　盤後觀察，隔日等現貨訊號。<small>每邊最多 5 檔 · ${meta?.ready?'排名母體 '+fmt(meta.n)+' 檔':'週轉率待核，老師模式暫停，請查看全部合格'} · 產業與相關性只提示</small>`
+ if(!meta?.limits?.every(Boolean))$('note').innerHTML+='<small class="warn">分盤或處置公告未齊，請另核對。</small>'
+ {const caps30=[300000,500000,1000000,2000000],curCap=P.cap,rs=caps30.map(c=>{P.cap=c;let n=0;for(const x of d.rows){if(!evaluate(x,0).why)n++}return fmt(c/10000)+'萬 '+n+' 檔'}).join('　');P.cap=curCap;$('note').innerHTML+='<br><small>本金快速對照：'+rs+'</small>'}
+ $('tabs').innerHTML=[6,0,1,2,3,4,5].map(i=>`<button class="${tab===i?'sel':''}" data-tab="${i}">${['全部合格','新增','退出','自選','未合格','全部','每日精選'][i]}</button>`).join('')
+ $('heads').innerHTML='<tr>'+labels.map((s,i)=>`<th data-sort="${i}">${s}${key===keys[i]?(dir>0?' ↑':' ↓'):''}</th>`).join('')+'</tr>'
+ const q=$('query').value.toUpperCase().trim()
+ shown=groups[tab].filter(x=>(x.code+x.name+x.id).toUpperCase().includes(q)).sort((a,b)=>(focus?b.side-a.side:0)||dir*(['code','trend'].includes(key)?String(a[key]).localeCompare(String(b[key])):a[key]-b[key]))
+ $('rows').innerHTML=shown.map((x,i)=>`${focus&&(!i||x.side!==shown[i-1].side)?`<tr class="band"><td colspan="9" class="${x.side>0?'ok':'warn'}">${x.side>0?'多方觀察 · 等拉回':'空方觀察 · 等反彈'}　${shown.filter(y=>y.side===x.side).length} 檔</td></tr>`:''}<tr data-id="${x.id}"><td><button class="star" aria-label="切換自選 ${x.code}" data-star="${x.code}">${star(x)?'★':'☆'}</button><b>${esc(x.name)}</b> ${esc(x.code)}${focus?`<small>#${x.rank}　${esc(x.industry)}</small>${x.alerts?`<small class="warn">${esc(x.alerts)}</small>`:''}`:''}${(x.events||[]).length||x.prev&&x.prev!==x.rate?'<small class="warn">⚠ 公告或費率異動</small>':''}${x.why?`<small class="warn">${esc(x.why)}</small>`:''}</td><td>${type(x)} <small>${esc(x.id)} · ${esc(x.month)}</small></td>${keys.slice(2).map((k,j)=>`<td data-label="${labels[j+2]}" class="${k==='lots'||k==='amp'?'ok':''}">${k==='trend'?esc(x.trend):fmt(x[k],k==='vol'?3:2)}${Number.isFinite(x[k])&&['amp','pct','turnover','costPct'].includes(k)?'%':''}</td>`).join('')}</tr>`+(expanded===x.id?detail(x,all):'')).join('')
+ $('empty').hidden=!!shown.length
+ $('empty').textContent=!prior&&(tab===1||tab===2)?'尚無前次盤後存檔':q?'這一組找不到相符標的':focus?'暫無符合精選條件的標的。可在「全部合格」展開各契約查看原因。':'本組沒有契約，請查看全部或調整條件。'
 }
-function setCap(v){cap=Math.max(0,Number(v)||0);el('cap').value=cap;el('capl').value=Math.min(2000000,cap);render();}
-el('cap').addEventListener('input',e=>setCap(e.target.value));
-el('capl').addEventListener('input',e=>setCap(e.target.value));
-el('reset').onclick=()=>setCap(DATA.cap);
-el('only').onchange=render; el('q').oninput=render;
-document.querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=(k==='why'||k==='code'||k==='name'||k==='id')?1:-1}render()});
-setCap(DATA.cap);
+function dialog(title,html){$('title').textContent=title;$('inside').innerHTML=html;$('dlg').showModal()}
+function settings(){
+ const fields=arr=>arr.map(([k,s,v,min,max,h])=>`<label>${s}<input required type="number" step="any" min="${min}" max="${max}" name="${k}" value="${k==='used'&&P.when!==today()?0:P[k]}"><small>${h}</small></label>`).join('')
+ dialog('資金與篩選條件',`<form id="form"><div class="grid">${fields(defs.slice(0,9))}</div><details><summary>進階 · 集中警示、成本、流動性與波動換算</summary><div class="grid">${fields(defs.slice(9))}</div><p id="equiv"></p><p class="dim">現貨 09:00–13:30。時間與波動目標只供參考，均不提高口數。日、週標準差按 252 日、每週 5 日換算。<br>每口原始保證金估值＝結算價 × 股數 × 原始率，無條件進位。保證金口數＝資金 × 上限 ÷（保證金 × 準備倍數）。風險口數＝可用預算 ÷（現貨停損價差 × 股數＋成本）。兩者取小並捨去小數。稅採較高出場價保守估算，期現價差變動未計入。</p></details><p class="warn">請先確認券商成本。預設每邊 30 元、來回滑價 2 跳。</p><div class="flex"><button class="primary">套用並儲存</button><button type="button" id="reset">恢復預設值</button></div></form>`)
+ const f=$('form'),read=()=>Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,+v]))
+ f.oninput=()=>{let v=read(),a=v.target/Math.sqrt(252);$('equiv').textContent=`在場約 ${fmt(v.time*2.7)}／270 分鐘。目標日波動 ${fmt(a)}%（約 ${fmt(a*v.cap/100)} 元），週波動 ${fmt(a*Math.sqrt(5))}%。`}
+ f.oninput()
+ $('reset').onclick=()=>{for(const k in defaults)f.elements[k].value=defaults[k];f.oninput()}
+ f.onsubmit=e=>{e.preventDefault();P={...read(),when:today()};$('dlg').close();save();render()}
 }
-</script>
+function plan(x){
+ dialog(x.name+' · 進場與留倉',`<p class="dim">預填盤後價供試算。請輸入實際持倉價格，訊號由你確認。</p><div id="plan" class="grid"><label>方向<select id="side"><option value="1">做多</option><option value="-1">做空</option></select></label>${[['entry','現貨進場',x.p],['now','現貨目前',x.p],['fut','期貨目前',x.settle],['tech','技術停損 C（選填）',''],['size','持有口數',x.lots||1]].map(([id,l,v])=>`<label>${l}<input type="number" min="0" step="any" id="${id}" value="${v}"></label>`).join('')}</div><label><input type="checkbox" id="signal"> 3～5 日波段訊號支持</label><br><label><input type="checkbox" id="end"> 收盤時原進場訊號仍成立</label><p id="result"></p>`)
+ function update(){
+ let g=id=>+$(id).value,d=g('side'),e=g('entry'),n=g('now'),f=g('fut'),t=g('tech'),s=g('size'),gain=d*(n/e-1)*100,a=e*P.stop/100,c=t?d*(e-t):a
+ if(!(e>0&&n>0&&f>0&&s>=1&&Number.isInteger(s)&&c>0&&t>=0))return $('result').textContent='請檢查價格、口數及停損方向。'
+ let r=calc(x,f,c),safe=calc(x,f,Math.min(a,c)),stress=[1,3,5,8,10].map(k=>[k,calc(x,f,f*k/100).loss*s])
+ let reasons=[gain+1e-8<P.hold&&'獲利未達門檻',!$('signal').checked&&'波段未確認',!$('end').checked&&'收盤訊號未確認',c>a+1e-8&&'技術距離超過 A，重新評估進場',r.rr<s&&'技術停損超過 B',r.mr<s&&'準備金不足',stress[1][1]>budget()&&'反向 3% 超出預算',d*(n-e)<=-Math.min(a,c)&&'價格已達停損',Math.max(0,d*(e-n))*s*x.unit+safe.fees*s>=budget()&&'已達金額停損',x.why,x.events?.length&&'先確認契約調整'].filter(Boolean)
+ $('result').innerHTML=`現貨方向報酬 <b>${fmt(gain)}%</b>（門檻 ${P.hold}%，8% 供參考）<br>A 停損 ${fmt(e-d*a)} 元，按 A、C 先到者估損 ${fmt(safe.loss*s)} 元。B 上限 ${fmt(budget())} 元，先碰 B 即出場。<br><strong class="${reasons.length?'warn':'ok'}">${esc(reasons.join(' · ')||'已勾選條件通過，仍須確認隔夜跳空及到期風險')}</strong><p>期貨 ${x.month} 到期月份，留倉前核對最後交易日。反向壓力估損（含成本）</p>`+stress.map(([k,v])=>`<div class="${v>budget()?'warn':''}">${k}%　−${fmt(v)} 元　占資金 ${fmt(v/P.cap*100)}%</div>`).join('')
+ }
+ if(x.side<0)$('side').value='-1';$('inside').oninput=update;update()
+}
+
+
+const LSKEY='ssf-view-v1'
+function saveLocal(){try{localStorage.setItem(LSKEY,JSON.stringify({P,stars}))}catch{}}
+function save(){saveLocal()}
+function download(name,data,mime){
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000)
+}
+$('export').onclick=()=>download('股期-'+hist[0].day+'.csv','\ufeff'+[['交易日',...labels,'產業','方向','模式','警示','精選依據','說明'],...shown.map(x=>[hist[0].day,...cols(x),x.industry,x.bias,tab===6?(mode==='teacher'?'老師選股':'數學成本'):'',x.alerts,x.reason,x.why||'符合'])].map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')
+$('share').onclick=async()=>{
+ const u=location.origin+location.pathname+'#s='+btoa(unescape(encodeURIComponent(JSON.stringify({P,stars})))).replace(/=+$/,'')
+ try{await navigator.clipboard.writeText(u);$('notice').textContent='已複製分享連結（含目前參數與自選）'}catch{prompt('複製這個連結',u)}
+}
+$('exp').onclick=()=>download('ssf-settings.json',JSON.stringify({P,stars},null,1),'application/json')
+$('imp').onclick=()=>$('impf').click()
+$('impf').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const z=JSON.parse(rd.result);if(z.P)P=restore(z.P);if(Array.isArray(z.stars))stars=z.stars;saveLocal();render();$('notice').textContent='已匯入設定'}catch{$('notice').textContent='匯入失敗：檔案格式不對'}};rd.readAsText(f);e.target.value=''}
+$('reload').onclick=()=>location.reload()
+for(const m of ['teacher','cost'])$(m).onclick=()=>{mode=m;key='rank';dir=1;expanded='';$('query').value='';render()}
+$('settings').onclick=()=>{$('inside').oninput=null;settings()}
+$('query').oninput=render
+$('mobile').innerHTML=labels.map((l,i)=>`<option value="${i}" ${i===5?'selected':''}>依${l}</option>`).join('')
+$('mobile').onchange=e=>{key=keys[e.target.value]||"rank";dir=key==="rank"?1:-1;render()}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-tab],[data-sort],[data-star],[data-id],[data-plan]')
+ if(!el)return
+ let v=el.dataset
+ if(v.tab!=null){tab=+v.tab;key=tab===6?'rank':'qty';dir=tab===6?1:-1;expanded='';$('query').value=''}
+ if(v.sort!=null){dir=key===keys[v.sort]?-dir:-1;key=keys[v.sort]}
+ if(v.star){stars=stars.includes(v.star)?stars.filter(x=>x!==v.star):[...stars,v.star];save()}
+ if(v.id)expanded=expanded===v.id?'':v.id
+ if(v.plan)return plan(shown.find(x=>x.id===v.plan))
+ render()
+})
+try{const z=JSON.parse(localStorage.getItem(LSKEY)||'null');if(z){if(z.P)P=restore(z.P);if(Array.isArray(z.stars))stars=z.stars}}catch{}
+if(location.hash.startsWith('#s=')){try{const z=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));if(z.P)P=restore(z.P);if(Array.isArray(z.stars))stars=z.stars;saveLocal()}catch{}}
+let ALLHIST=[hist[0]]
+function fillDays(){const s=$('histday');if(!s)return;s.innerHTML=ALLHIST.map(d=>`<option value="${d.day}" ${d.day===hist[0].day?'selected':''}>${d.day}</option>`).join('')}
+render()
+fetch('hist.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+ if(!j)return
+ if(j.sectors)marketHistory.sectors=j.sectors
+ const days=Array.isArray(j)?j:(j.days||[]),d0=hist[0].day
+ const rest=days.filter(d=>d.day<d0).sort((a,b)=>String(b.day).localeCompare(String(a.day)))
+ if(rest.length){ALLHIST=[hist[0],...rest];hist=ALLHIST;$('sync').textContent='已載入 '+rest.length+' 日歷史（'+rest[rest.length-1].day+'–'+rest[0].day+'）';fillDays();render()}
+}).catch(()=>{})
+$('histday').onchange=e=>{const i=ALLHIST.findIndex(d=>d.day===e.target.value);if(i<0)return;hist=ALLHIST.slice(i);tab=6;expanded='';render();fillDays()}
+</script></html>
