@@ -6,7 +6,13 @@
 //   node ssf_daily.mjs --out out.json --html out.html --history ssf_history.csv   # 每日產出
 // 預設：cap=300000；不給 --date 時抓最新交易日（台北 14 時前取前一天）。
 // 資料來源與 v8 網站相同：期交所／證交所／櫃買中心公開端點（見 Handoff.md C3）。
+import { readFileSync } from 'node:fs';
 import { collect, convert, enrich, validCapital, extraLinks, dated, targetDay } from './market.mjs';
+
+// 細族群對照（站方觀察分類；與 Scripts/ssf 同一份）
+let themes = null;
+try { themes = JSON.parse(readFileSync(new URL('./themes.json', import.meta.url), 'utf8')); }
+catch (e) { console.error('themes.json 讀取失敗：' + e.message); }
 
 const args = process.argv.slice(2);
 const arg = (k, d = null) => { const i = args.indexOf(k); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
@@ -105,10 +111,14 @@ const rows = data.rows.map(x => {
 });
 
 const fit = rows.filter(r => !r.why);
+const themeCodes = themes && themes.codes ? themes.codes : {};
+const unassigned = [...new Set(rows.map(r => r.code))].filter(c => !(Array.isArray(themeCodes[c]) && themeCodes[c].length)).sort();
+if (themes && unassigned.length) console.error('themes.json 未涵蓋 ' + unassigned.length + ' 檔：' + unassigned.join(','));
 const out = { schema: 'ssf-fund-fit-table/1', day, front: data.front, rolled: data.rolled, at: data.at,
   source: snapPath ? 'snapshot' : (dayArg ? 'dated' : 'live'),
   cap: P.cap, budget, params: P,
   urls: data.urls || null,
+  themes: themes ? { updated: themes.updated || null, basis: themes.basis || null, codes: themeCodes, unassigned } : null,
   screen: { counts: data.screen.counts, n: data.screen.n, ready: data.screen.ready,
     bench: data.screen.bench, limits: data.screen.limits, capitalCounts: data.screen.capitalCounts,
     urls: data.screen.urls || null },

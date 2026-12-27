@@ -5,7 +5,7 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths: ['ssf_daily.mjs', 'market.mjs', 'ssf_view.html', '.github/workflows/build.yml']
+    paths: ['ssf_daily.mjs', 'market.mjs', 'ssf_view.html', 'themes.json', '.github/workflows/build.yml']
 permissions:
   contents: write
 concurrency:
