@@ -115,6 +115,7 @@ const themeCodes = themes && themes.codes ? themes.codes : {};
 const unassigned = [...new Set(rows.map(r => r.code))].filter(c => !(Array.isArray(themeCodes[c]) && themeCodes[c].length)).sort();
 if (themes && unassigned.length) console.error('themes.json 未涵蓋 ' + unassigned.length + ' 檔：' + unassigned.join(','));
 const out = { schema: 'ssf-fund-fit-table/1', day, front: data.front, rolled: data.rolled, at: data.at,
+  marginDate: data.rateDate || null,
   source: snapPath ? 'snapshot' : (dayArg ? 'dated' : 'live'),
   cap: P.cap, budget, params: P,
   urls: data.urls || null,
@@ -125,6 +126,7 @@ const out = { schema: 'ssf-fund-fit-table/1', day, front: data.front, rolled: da
   counts: { contracts: rows.length, issue: rows.filter(r => r.issue && !r.block).length,
     block: rows.filter(r => r.block).length, fit: fit.length },
   rows };
+if (out.marginDate && out.marginDate < day) console.error('保證金率沿用 ' + out.marginDate + ' 公告版（期交所 ' + day + ' 未重新公告）');
 const text = JSON.stringify(out, (k, v) => (typeof v === 'number' && !Number.isFinite(v) ? null : v), 1);
 if (outPath) { const fs = await import('node:fs'); fs.writeFileSync(outPath, text + '\n'); }
 
@@ -158,7 +160,7 @@ if (histPath) {
   const keep = ['id','code','name','otc','unit','p','o','hi','lo','base','qty','issue','block','amp','vol','settle','rate','oi','month','pct','turnover','upRank','downRank','turnRank','group','shares','sectorAvg','sectorN','net','trust'];
   const crows = rows.map(r => Object.fromEntries(keep.map(k => [k, r[k] ?? null])));
   days = days.filter(d => d.day !== day);
-  days.push({ day, front: data.front, rolled: data.rolled, at: data.at, screen: out.screen, rows: crows });
+  days.push({ day, front: data.front, rolled: data.rolled, at: data.at, marginDate: out.marginDate, screen: out.screen, rows: crows });
   days.sort((a, b) => String(b.day).localeCompare(String(a.day)));
   days = days.slice(0, 22);
   fs.writeFileSync(histPath, JSON.stringify({ sectors, days }));

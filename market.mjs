@@ -7,7 +7,7 @@ export async function collect(get){
  const [f,m,l,h,a]=await Promise.all(links('').slice(0,5).map((u,i)=>get(u,i)))
  const day=f[0]?.Date
  check(Array.isArray(l)&&l.every(x=>/^[A-Z0-9]{2,4}$/.test(x.Contract)&&/^[A-Z0-9]{4,8}$/.test(x.StockCode)),'商品格式異常')
- check(/^20\d{6}$/.test(day)&&day<=today()&&f.length>500&&f.every(x=>x.Date===day)&&m.length>100&&m.every(x=>x.Date===day),'期貨與保證金日期或筆數待確認')
+ check(/^20\d{6}$/.test(day)&&day<=today()&&f.length>500&&f.every(x=>x.Date===day)&&m.length>100&&m.every(x=>x.Date&&x.Date<=day),'期貨與保證金日期或筆數待確認')
  const urls=links(day),[tw,tp]=await Promise.all([get(urls[5],5),get(urls[6],6,day)])
  const roc=String(Number(day.slice(0,4))-1911)+day.slice(4)
  const stocks=new Map()
@@ -47,7 +47,7 @@ export async function collect(get){
  return {code,name:x.StockName,...s,id,unit,otc,rate,settle,qty,oi,month:q?.[month],issue,events,amp:s?.base>0?Math.round((s.hi-s.lo)/s.base*1e8)/1e6:null}
  })
  check(rows.filter(x=>!x.issue).length>all.length*.65,'契約比對異常')
- return {day,front,rolled,rows,urls,at:Date.now(),universe:stocks}
+ return {day,front,rolled,rows,urls,at:Date.now(),universe:stocks,rateDate:m[0]?.Date||null}
 }
 export function targetDay(now=Date.now()){
  const x=new Date(now+28800000)
@@ -60,6 +60,8 @@ export function dated(d){
  u[0]='https://www.taifex.com.tw/cht/3/futDataDown?down_type=1&commodity_id=all&queryStartDate='+s+'&queryEndDate='+s+'&MarketCode=0'
  u[1]='https://www.taifex.com.tw/cht/5/stockMargining'
  u[5]='https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date='+d+'&type=ALLBUT0999&response=json'
+ const roc=String(+d.slice(0,4)-1911)+'/'+d.slice(4,6)+'/'+d.slice(6,8)
+ u[6]='https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date='+roc+'&type=EW&response=json'
  return u
 }
 export function convert(raw,d){
@@ -71,7 +73,7 @@ export function convert(raw,d){
  return {Date:c[0].replaceAll('/',''),Contract:c[1],'ContractMonth(Week)':c[2],Volume:c[9],SettlementPrice:c[10],OpenInterest:c[11],TradingHalt:c[16],TradingSession:c[17]}
  })
  const stamp=h.match(/更新日期[：:]\s*(\d{4}\/\d\d\/\d\d)/)?.[1]?.replaceAll('/','')
- check(stamp===d&&f[0]?.Date===d&&tw.date===d,'指定日期行情與保證金未齊')
+ check(stamp&&stamp<=d&&f[0]?.Date===d&&tw.date===d,'指定日期行情與保證金未齊')
  const m=[]
  for(const tr of h.split(/<tr\b/i)){
  if(!tr.includes('bond_id_a'))continue
@@ -84,7 +86,14 @@ export function convert(raw,d){
  const sign=r[9].replace(/<[^>]+>/g,'').trim(),delta=num(r[10])
  return {Date:d,Code:r[0],Name:r[1],TradeVolume:r[2],OpeningPrice:r[5],HighestPrice:r[6],LowestPrice:r[7],ClosingPrice:r[8],Change:sign==='-'?-delta:sign==='+'||(!sign&&delta===0)?delta:NaN}
  })
- return [f,m,l,s,a,quotes,tp]
+ const tpRows=(Array.isArray(tp)?null:(()=>{
+  if(!tp||tp.date!==d||!Array.isArray(tp.tables)||!tp.tables[0])return null
+  const t=tp.tables[0],idx=n=>t.fields.findIndex(f=>String(f).trim().startsWith(n))
+  const [iC,iN,iP,iCh,iO,iH,iL,iV]=['代號','名稱','收盤','漲跌','開盤','最高','最低','成交股數'].map(idx)
+  if([iC,iN,iP,iO,iH,iL,iV].some(i=>i<0))return null
+  return t.data.map(r=>({Date:tp.date,SecuritiesCompanyCode:String(r[iC]).trim(),CompanyName:String(r[iN]).trim(),Close:r[iP],Change:r[iCh],Open:r[iO],High:r[iH],Low:r[iL],TradingShares:r[iV]}))
+ })())
+ return [f,m,l,s,a,quotes,tpRows||tp]
 }
 export function extraLinks(day){
  const d=day.replace(/(....)(..)(..)/,'$1/$2/$3')
